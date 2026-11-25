@@ -40,6 +40,7 @@ libcosmic = { path = "../libcosmic" }
 cosmic-config = { path = "../libcosmic/cosmic-config" }
 cosmic-config-derive = { path = "../libcosmic/cosmic-config-derive" }
 cosmic-theme = { path = "../libcosmic/cosmic-theme" }
+cosmic-launch = { path = "../libcosmic/cosmic-launch" }
 iced = { path = "../libcosmic/iced" }
 iced_core = { path = "../libcosmic/iced/core" }
 iced_debug = { path = "../libcosmic/iced/debug" }
