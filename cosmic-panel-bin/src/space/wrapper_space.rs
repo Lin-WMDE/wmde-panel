@@ -1434,8 +1434,13 @@ impl WrapperSpace for PanelSpace {
         self.close_popups(|_| false);
     }
 
-    fn keyboard_enter(&mut self, _: &str, _: c_wl_surface::WlSurface) -> Option<s_WlSurface> {
-        None
+    fn keyboard_enter(&mut self, _: &str, surface: c_wl_surface::WlSurface) -> Option<s_WlSurface> {
+        // A popup grab moves the compositor's keyboard focus onto the popup itself. Without
+        // passing it on to the applet's popup, the applet gets no key until it is clicked.
+        self.popups
+            .iter()
+            .find(|p| p.popup.c_popup.wl_surface() == &surface)
+            .map(|p| p.s_surface.wl_surface().clone())
     }
 
     fn pointer_leave(&mut self, seat_name: &str, _s: Option<c_wl_surface::WlSurface>) {

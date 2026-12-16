@@ -627,8 +627,8 @@ impl WrapperSpace for SpaceContainer {
         if let Some((popup_space_i, popup_space)) =
             self.space_list.iter_mut().enumerate().find(|(_, s)| !s.popups.is_empty())
         {
-            if let Some(p_ret) = popup_space.keyboard_enter(seat_name, surface.clone()) {
-                drop(p_ret);
+            if let Some(s) = popup_space.keyboard_enter(seat_name, surface.clone()) {
+                return Some(s);
             }
             self.space_list.iter_mut().enumerate().find_map(|(i, s)| {
                 if i != popup_space_i { s.keyboard_enter(seat_name, surface.clone()) } else { None }
