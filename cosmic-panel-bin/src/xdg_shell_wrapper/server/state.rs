@@ -15,6 +15,7 @@ use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::selection::primary_selection::PrimarySelectionState;
 use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
+use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 use smithay::wayland::viewporter::ViewporterState;
 
@@ -56,6 +57,7 @@ pub struct ServerState {
     pub(crate) compositor_state: CompositorState,
     pub(crate) _cursor_shape: CursorShapeManagerState,
     pub(crate) xdg_shell_state: XdgShellState,
+    pub(crate) _xdg_decoration_state: XdgDecorationState,
     pub(crate) shm_state: ShmState,
     pub(crate) _output_manager_state: OutputManagerState,
     pub(crate) seat_state: SeatState<GlobalState>,
@@ -80,6 +82,7 @@ impl ServerState {
             compositor_state: CompositorState::new::<GlobalState>(&dh),
             _cursor_shape: CursorShapeManagerState::new::<GlobalState>(&dh),
             xdg_shell_state: XdgShellState::new::<GlobalState>(&dh),
+            _xdg_decoration_state: XdgDecorationState::new::<GlobalState>(&dh),
             shm_state: ShmState::new::<GlobalState>(&dh, vec![]),
             _output_manager_state: OutputManagerState::new_with_xdg_output::<GlobalState>(&dh),
             seat_state: SeatState::new(),

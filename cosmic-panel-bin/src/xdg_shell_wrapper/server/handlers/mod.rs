@@ -40,6 +40,7 @@ pub(crate) mod ext_background_effect;
 pub(crate) mod fractional;
 pub(crate) mod layer;
 pub(crate) mod pointer_constraints;
+pub(crate) mod xdg_decoration;
 pub(crate) mod xdg_shell;
 
 delegate_subcompositor!(GlobalState);
