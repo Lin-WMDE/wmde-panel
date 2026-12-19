@@ -1,6 +1,7 @@
 mod config_watching;
 mod iced;
 mod minimize;
+mod nofile;
 mod notifications;
 mod space;
 mod space_container;
@@ -83,6 +84,7 @@ fn main() -> Result<()> {
     }
 
     log_panics::init();
+    nofile::raise();
 
     let arg = std::env::args().nth(1);
     let usage = "USAGE: wmde-panel";

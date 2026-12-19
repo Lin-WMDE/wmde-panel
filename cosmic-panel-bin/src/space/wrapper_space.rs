@@ -641,6 +641,11 @@ impl WrapperSpace for PanelSpace {
                 let mut process = Process::new()
                     .with_executable(&exec)
                     .with_args(args.clone())
+                    .with_on_start(|pman, key, _| async move {
+                        if let Ok(Some(pid)) = pman.get_pid(key).await {
+                            crate::nofile::restore_for(pid);
+                        }
+                    })
                     .with_on_stderr(move |_, _, out| {
                         // TODO why is span not included in logs to journald
                         let id_clone = id_clone_err.clone();
