@@ -350,6 +350,8 @@ impl SpaceContainer {
                 && (c.is_horizontal() != entry.is_horizontal()
                 || c.size != entry.size
                 || c.background != entry.background
+                // WMDE: applets read the look from WMDE_PANEL_LOOK once, at start.
+                || c.effective_look() != entry.effective_look()
                 || c.plugins_center != entry.plugins_center
                 || c.plugins_wings != entry.plugins_wings))
             // Priority change to conflict with adjacent panel
