@@ -1401,6 +1401,19 @@ impl PanelSpace {
         self.last_dirty.unwrap_or_else(Instant::now)
     }
 
+    /// WMDE: asks for the constrained thickness again when the compositor configured another
+    /// one. The panel collapses its layer to 1 px to force a reconfigure (a scale change does)
+    /// and relies on the next layout to ask for the real thickness. A pinned thickness
+    /// (`PanelSize::Custom`) is the constrained one already, so no layout asked, and the layer
+    /// stayed 1 px high with the panel drawn past the edge of the screen.
+    fn request_constrained(&mut self, configured: (u32, u32), dim: Size<i32, Logical>) {
+        let (configured, wanted) =
+            if self.config.is_horizontal() { (configured.1, dim.h) } else { (configured.0, dim.w) };
+        if configured != 0 && configured as i32 != wanted {
+            self.pending_dimensions = Some(dim);
+        }
+    }
+
     pub fn configure_panel_layer(
         &mut self,
         _layer: &LayerSurface,
@@ -1545,6 +1558,7 @@ impl PanelSpace {
                     }
 
                     self.dimensions = (dim.w, dim.h).into();
+                    self.request_constrained((w, h), dim);
                     self.damage_tracked_renderer = Some(OutputDamageTracker::new(
                         dim.to_f64().to_physical(self.scale).to_i32_round(),
                         self.scale,
@@ -1592,6 +1606,7 @@ impl PanelSpace {
                     }
                 }
                 self.dimensions = (dim.w, dim.h).into();
+                self.request_constrained((w, h), dim);
                 self.damage_tracked_renderer = Some(OutputDamageTracker::new(
                     dim.to_f64().to_physical(self.scale).to_i32_round(),
                     self.scale,
