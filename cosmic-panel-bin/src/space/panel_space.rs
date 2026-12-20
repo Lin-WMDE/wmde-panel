@@ -2181,36 +2181,38 @@ impl PanelSpace {
         rect: smithay::utils::Rectangle<i32, Logical>,
         mut corners: [u32; 4],
     ) {
-        if self.colors.panel_blur(self.config.opacity) {
-            if let Some(corner_radius_wlr) = self.corner_radius_wlr.as_ref() {
-                let max_radius = self.max_corner_radius().min(
-                    rect.size.h.min(rect.size.w).min(self.actual_size.w).min(self.actual_size.h)
-                        as u32
-                        / 2,
-                );
-                let gap = (self.gap() as u32).min(max_radius);
+        // WMDE: the compositor cuts the shadow of the panel, as well as its blur, by these
+        // corners, so a flat panel reports them too; without them the shadow of an island runs
+        // the width of the whole layer.
+        if let Some(corner_radius_wlr) = self.corner_radius_wlr.as_ref() {
+            let max_radius = self.max_corner_radius().min(
+                rect.size.h.min(rect.size.w).min(self.actual_size.w).min(self.actual_size.h) as u32
+                    / 2,
+            );
+            let gap = (self.gap() as u32).min(max_radius);
 
-                let padding = match self.config.anchor {
-                    PanelAnchor::Left => [rect.loc.y, 0, rect.loc.y, gap as i32],
-                    PanelAnchor::Right => [rect.loc.y, gap as i32, rect.loc.y, 0],
-                    PanelAnchor::Top => [gap as i32, rect.loc.x, 0, rect.loc.x],
-                    PanelAnchor::Bottom => [0, rect.loc.x, gap as i32, rect.loc.x],
-                };
-                if self.actual_size.w <= 1 || self.actual_size.h <= 1 {
-                    corner_radius_wlr.unset_padding();
-                } else {
-                    corner_radius_wlr.set_padding(padding[0], padding[1], padding[2], padding[3]);
-                }
-                for corner in &mut corners {
-                    *corner = (*corner).min(max_radius);
-                }
-
-                if self.actual_size.w <= 1 || self.actual_size.h <= 1 {
-                    corner_radius_wlr.unset_radius();
-                } else {
-                    corner_radius_wlr.set_radius(corners[0], corners[1], corners[2], corners[3]);
-                }
+            let padding = match self.config.anchor {
+                PanelAnchor::Left => [rect.loc.y, 0, rect.loc.y, gap as i32],
+                PanelAnchor::Right => [rect.loc.y, gap as i32, rect.loc.y, 0],
+                PanelAnchor::Top => [gap as i32, rect.loc.x, 0, rect.loc.x],
+                PanelAnchor::Bottom => [0, rect.loc.x, gap as i32, rect.loc.x],
+            };
+            if self.actual_size.w <= 1 || self.actual_size.h <= 1 {
+                corner_radius_wlr.unset_padding();
+            } else {
+                corner_radius_wlr.set_padding(padding[0], padding[1], padding[2], padding[3]);
             }
+            for corner in &mut corners {
+                *corner = (*corner).min(max_radius);
+            }
+
+            if self.actual_size.w <= 1 || self.actual_size.h <= 1 {
+                corner_radius_wlr.unset_radius();
+            } else {
+                corner_radius_wlr.set_radius(corners[0], corners[1], corners[2], corners[3]);
+            }
+        }
+        if self.colors.panel_blur(self.config.opacity) {
             if let Some((blur_surface, compositor_state)) =
                 self.blur_surface.as_ref().zip(self.compositor_state.as_ref())
             {
@@ -2244,17 +2246,20 @@ impl PanelSpace {
             if let Some(surface) = self.layer.as_ref() {
                 self.blur_surface =
                     Some(blur_manager.get_background_effect(surface.wl_surface(), &self.qh, ()));
-                self.corner_radius_wlr =
-                    self.corner_radius_manager.as_ref().filter(|m| m.version() >= 2).map(|m| {
-                        m.get_corner_radius_layer(
-                            match surface.kind() {
-                                SurfaceKind::Wlr(w) => w,
-                                _ => unimplemented!(),
-                            },
-                            &self.qh,
-                            (),
-                        )
-                    });
+                // WMDE: the corners may already be there: `new_output` asks for them without blur.
+                if self.corner_radius_wlr.is_none() {
+                    self.corner_radius_wlr =
+                        self.corner_radius_manager.as_ref().filter(|m| m.version() >= 2).map(|m| {
+                            m.get_corner_radius_layer(
+                                match surface.kind() {
+                                    SurfaceKind::Wlr(w) => w,
+                                    _ => unimplemented!(),
+                                },
+                                &self.qh,
+                                (),
+                            )
+                        });
+                }
             }
             self.blur_manager = Some(blur_manager.clone());
         } else if let Some(blur_surface) = self.blur_surface.take()
