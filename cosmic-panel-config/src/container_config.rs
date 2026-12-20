@@ -49,10 +49,19 @@ impl CosmicPanelContainerConfig {
             Ok(config) => config,
             Err(e) => {
                 warn!("Falling back to default panel configuration");
-                return Err((vec![e], Self::default()));
+                return Err((vec![e], Self::fallback()));
             },
         };
         Self::load_from_config(&config, false)
+    }
+
+    /// WMDE: the shipped layout, for when the user's list of panels cannot be read; the
+    /// compiled default only when the system config cannot be read either.
+    fn fallback() -> Self {
+        Config::system(NAME, VERSION)
+            .ok()
+            .and_then(|config| Self::load_from_config(&config, true).ok())
+            .unwrap_or_default()
     }
 
     pub fn load_from_config(
@@ -63,7 +72,8 @@ impl CosmicPanelContainerConfig {
             Ok(names) => names,
             Err(e) => {
                 warn!("Falling back to default panel configuration");
-                return Err((vec![e], Self::default()));
+                let fallback = if system { Self::default() } else { Self::fallback() };
+                return Err((vec![e], fallback));
             },
         };
         let mut config_list = Vec::new();
@@ -129,88 +139,66 @@ impl CosmicPanelContainerConfig {
 }
 
 impl Default for CosmicPanelContainerConfig {
+    /// WMDE: the one bottom panel of `default_schema/fun.wmde.Panel*` in wmde-themes, which is
+    /// where the default layout lives. This copy is a last resort for when neither the user's
+    /// nor the system config can be read; a change to that schema is repeated here.
     fn default() -> Self {
         Self {
-            config_list: vec![
-                CosmicPanelConfig {
-                    name: "Panel".to_string(),
-                    anchor: crate::PanelAnchor::Top,
-                    anchor_gap: false,
-                    layer: Layer::Top,
-                    keyboard_interactivity:
-                        xdg_shell_wrapper_config::KeyboardInteractivity::OnDemand,
-                    size: crate::PanelSize::XS,
-                    output: CosmicPanelOuput::All,
-                    background: CosmicPanelBackground::ThemeDefault,
-                    plugins_wings: Some((
-                        vec![],
-                        vec![
-                            "fun.wmde.AppletInputSources".to_string(),
-                            "fun.wmde.AppletA11y".to_string(),
-                            "fun.wmde.AppletStatusArea".to_string(),
-                            "fun.wmde.AppletTiling".to_string(),
-                            "fun.wmde.AppletAudio".to_string(),
-                            "fun.wmde.AppletBluetooth".to_string(),
-                            "fun.wmde.AppletNetwork".to_string(),
-                            "fun.wmde.AppletBattery".to_string(),
-                            "fun.wmde.AppletNotifications".to_string(),
-                            "fun.wmde.AppletPower".to_string(),
-                        ],
-                    )),
-                    plugins_center: Some(vec!["fun.wmde.AppletTime".to_string()]),
-                    size_wings: None,
-                    size_center: None,
-                    expand_to_edges: true,
-                    padding_override: None,
-                    spacing: 0,
-                    border_radius_override: None,
-                    border_width: 0.0,
-                    exclusive_zone: true,
-                    autohide: crate::AutoHide::default(),
-                    autohide_behavior: crate::AutoHideBehavior::default(),
-                    margin: 0,
-                    opacity: 1.0,
-                    autohover_delay_ms: Some(500),
-                    padding_overlap: 0.5,
-                    keep_style_on_maximize: false,
-                    look: PanelLook::Bar,
-                    shadow: true,
-                },
-                CosmicPanelConfig {
-                    name: "Dock".to_string(),
-                    anchor: crate::PanelAnchor::Bottom,
-                    anchor_gap: false,
-                    layer: Layer::Top,
-                    keyboard_interactivity:
-                        xdg_shell_wrapper_config::KeyboardInteractivity::OnDemand,
-                    size: crate::PanelSize::L,
-                    output: CosmicPanelOuput::All,
-                    background: CosmicPanelBackground::ThemeDefault,
-                    plugins_wings: None,
-                    plugins_center: Some(vec![
-                        "fun.wmde.start-menu".to_string(),
-                        "fun.wmde.AppList".to_string(),
-                        "fun.wmde.AppletMinimize".to_string(),
-                    ]),
-                    size_wings: None,
-                    size_center: None,
-                    expand_to_edges: false,
-                    padding_override: None,
-                    spacing: 0,
-                    border_radius_override: None,
-                    border_width: 0.0,
-                    exclusive_zone: false,
-                    autohide: crate::AutoHide::default(),
-                    autohide_behavior: crate::AutoHideBehavior::default(),
-                    margin: 0,
-                    opacity: 1.0,
-                    autohover_delay_ms: Some(500),
-                    padding_overlap: 0.5,
-                    keep_style_on_maximize: false,
-                    look: PanelLook::Island,
-                    shadow: true,
-                },
-            ],
+            config_list: vec![CosmicPanelConfig {
+                name: "Panel".to_string(),
+                anchor: crate::PanelAnchor::Bottom,
+                anchor_gap: false,
+                layer: Layer::Top,
+                keyboard_interactivity: xdg_shell_wrapper_config::KeyboardInteractivity::OnDemand,
+                size: crate::PanelSize::S,
+                output: CosmicPanelOuput::All,
+                background: CosmicPanelBackground::ThemeDefault,
+                plugins_wings: Some((
+                    vec!["fun.wmde.start-menu".to_string(), "fun.wmde.AppList".to_string()],
+                    vec![
+                        "fun.wmde.AppletStatusArea".to_string(),
+                        "fun.wmde.AppletInputSources".to_string(),
+                        "fun.wmde.AppletAudio".to_string(),
+                        "fun.wmde.AppletNetwork".to_string(),
+                        "fun.wmde.AppletBluetooth".to_string(),
+                        "fun.wmde.AppletBattery".to_string(),
+                        "fun.wmde.AppletTime".to_string(),
+                        "fun.wmde.AppletNotifications".to_string(),
+                    ],
+                )),
+                plugins_center: None,
+                size_wings: None,
+                size_center: None,
+                expand_to_edges: true,
+                padding_override: Some(0),
+                spacing: 0,
+                border_radius_override: Some(0),
+                exclusive_zone: true,
+                autohide: crate::AutoHide::Never,
+                autohover_delay_ms: Some(500),
+                margin: 0,
+                opacity: 0.8,
+                look: PanelLook::Bar,
+                ..CosmicPanelConfig::default()
+            }],
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CosmicPanelContainerConfig;
+    use crate::PanelAnchor;
+
+    #[test]
+    fn the_compiled_default_is_one_bottom_panel() {
+        let config = CosmicPanelContainerConfig::default();
+        assert_eq!(config.config_list.len(), 1);
+        let panel = &config.config_list[0];
+        assert_eq!(panel.name, "Panel");
+        assert_eq!(panel.anchor, PanelAnchor::Bottom);
+        let (start, end) = panel.plugins_wings.clone().unwrap();
+        assert_eq!(start, ["fun.wmde.start-menu", "fun.wmde.AppList"]);
+        assert_eq!(end.last().map(String::as_str), Some("fun.wmde.AppletNotifications"));
     }
 }
