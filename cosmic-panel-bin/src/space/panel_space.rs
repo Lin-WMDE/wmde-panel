@@ -1304,11 +1304,18 @@ impl PanelSpace {
                 self.space_event.replace(Some(SpaceEvent::WaitConfigure { first, width, height }));
             },
             _ => {
+                // WMDE: set when the size asked for is the one the layer already has.
+                let mut size_unchanged = false;
                 if let (Some(size), Some(layer_surface)) =
                     (self.pending_dimensions.take(), self.layer.as_ref())
                 {
                     let width: u32 = size.w.try_into().unwrap();
                     let height: u32 = size.h.try_into().unwrap();
+                    size_unchanged = if self.config.is_horizontal() {
+                        height as i32 == self.dimensions.h
+                    } else {
+                        width as i32 == self.dimensions.w
+                    };
                     if self.config.is_horizontal() {
                         layer_surface.set_size(0, height);
                     } else {
@@ -1350,6 +1357,16 @@ impl PanelSpace {
 
                     info!("{:?}", self.space_event);
                 } else if self.layer.is_some() {
+                    should_render = true;
+                    if self.needs_layout {
+                        _ = self.layout_();
+                    }
+                }
+                // WMDE: the compositor answers a size request with a configure only when the
+                // size changes. A pinned thickness (`PanelSize::Custom`) asks for the size the
+                // layer already has, and waiting for a configure that never comes left the panel
+                // unrendered for good.
+                if size_unchanged {
                     should_render = true;
                     if self.needs_layout {
                         _ = self.layout_();
