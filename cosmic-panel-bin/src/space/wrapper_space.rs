@@ -670,13 +670,16 @@ impl WrapperSpace for PanelSpace {
                     .with_on_exit(move |mut pman, key, err_code, is_restarting| {
                         let id_clone = id_clone.clone();
 
-                        if let Some(err_code) = err_code {
+                        // WMDE: only an exit followed by a restart is a failure. An applet the
+                        // panel stops itself - its panel rebuilt or removed - ends with a signal,
+                        // which launch-pad reports as 137.
+                        if is_restarting {
                             error_span!("stderr", client = ?client_id).in_scope(|| {
-                                error!("{}: exited with code {}", id_clone, err_code);
+                                error!("{}: exited with code {:?}, restarting", id_clone, err_code);
                             });
                         } else {
                             info_span!("stderr", client = ?client_id).in_scope(|| {
-                                error!("{}: exited without error", id_clone);
+                                info!("{}: stopped, exit code {:?}", id_clone, err_code);
                             });
                         }
                         let my_list = my_list.clone();
