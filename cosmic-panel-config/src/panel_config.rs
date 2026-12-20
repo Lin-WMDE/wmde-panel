@@ -151,9 +151,10 @@ impl PanelSize {
             match self {
                 PanelSize::XS => 16,
                 PanelSize::S => 20,
-                PanelSize::M => 28,
-                PanelSize::L => 32,
-                PanelSize::XL => 48,
+                // WMDE: tray-sized symbols as on Windows; L and XL scaled as M (28 -> 20).
+                PanelSize::M => 20,
+                PanelSize::L => 24,
+                PanelSize::XL => 32,
                 PanelSize::Custom(s) => {
                     let s = (*s).max(MIN_PANEL_THICKNESS);
                     s / 2
