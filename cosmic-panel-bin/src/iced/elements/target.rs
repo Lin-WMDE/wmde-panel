@@ -265,9 +265,14 @@ impl KeyboardTarget<GlobalState> for SpaceTarget {
         &self,
         seat: &smithay::input::Seat<GlobalState>,
         data: &mut GlobalState,
-        modifiers: smithay::input::keyboard::ModifiersState,
+        mut modifiers: smithay::input::keyboard::ModifiersState,
         serial: smithay::utils::Serial,
     ) {
+        // `KeyboardHandle::set_modifier_state` loses the layout and the AltGr of the compositor
+        // above, so the applet gets the state as it came from there.
+        if let Some(pair) = data.server_state.seats.iter().find(|s| s.server.seat == *seat) {
+            modifiers.serialized = pair.client.modifiers;
+        }
         self.inner_keyboard_target().modifiers(seat, data, modifiers, serial)
     }
 }

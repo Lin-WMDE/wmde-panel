@@ -40,6 +40,7 @@ use smithay::backend::renderer::element::AsRenderElements;
 use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::desktop::LayerSurface as SmithayLayerSurface;
+use smithay::input::keyboard::SerializedMods;
 use smithay::output::Output;
 use smithay::reexports::calloop;
 use smithay::reexports::wayland_server::backend::{
@@ -81,6 +82,8 @@ pub(crate) struct ClientSeat {
     pub(crate) touch: Option<wl_touch::WlTouch>,
     pub(crate) last_enter: u32,
     pub(crate) last_key_press: (u32, u32),
+    /// Modifiers and layout as the compositor above has last sent them.
+    pub(crate) modifiers: SerializedMods,
     pub(crate) last_pointer_press: (u32, u32),
     pub(crate) last_touch_down: (u32, u32),
     pub(crate) data_device: DataDevice,

@@ -8,7 +8,7 @@ use sctk::delegate_keyboard;
 use sctk::seat::keyboard::{KeyCode, KeyboardHandler, Keysym, RawModifiers, RepeatInfo};
 use sctk::shell::WaylandSurface;
 use smithay::backend::input::{InputTime, KeyState};
-use smithay::input::keyboard::{FilterResult, ModifiersState};
+use smithay::input::keyboard::{FilterResult, ModifiersState, SerializedMods};
 use smithay::utils::SERIAL_COUNTER;
 
 impl KeyboardHandler for GlobalState {
@@ -264,18 +264,22 @@ impl KeyboardHandler for GlobalState {
         keyboard: &sctk::reexports::client::protocol::wl_keyboard::WlKeyboard,
         _serial: u32,
         modifiers: sctk::seat::keyboard::Modifiers,
-        _: RawModifiers,
-        _: u32,
+        raw_modifiers: RawModifiers,
+        layout: u32,
     ) {
-        let Some(kbd) = self
-            .server_state
-            .seats
-            .iter()
-            .find(|SeatPair { client, .. }| {
-                client.kbd.as_ref().map(|k| k == keyboard).unwrap_or(false)
-            })
-            .and_then(|seat| seat.server.seat.get_keyboard())
-        else {
+        let Some(seat) = self.server_state.seats.iter_mut().find(|SeatPair { client, .. }| {
+            client.kbd.as_ref().map(|k| k == keyboard).unwrap_or(false)
+        }) else {
+            return;
+        };
+        // The focused applet gets this and not `state` below, see `SpaceTarget::modifiers`.
+        seat.client.modifiers = SerializedMods {
+            depressed: raw_modifiers.depressed,
+            latched: raw_modifiers.latched,
+            locked: raw_modifiers.locked,
+            layout_effective: layout,
+        };
+        let Some(kbd) = seat.server.seat.get_keyboard() else {
             return;
         };
         let mut state = ModifiersState::default();
