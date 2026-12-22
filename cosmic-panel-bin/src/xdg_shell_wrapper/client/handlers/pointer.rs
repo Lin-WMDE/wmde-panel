@@ -319,9 +319,9 @@ impl GlobalState {
                             }
                         },
                     );
-                    if let Some(s_surface) = s_surface {
-                        kbd.set_focus(self, Some(s_surface.into()), SERIAL_COUNTER.next_serial());
-
+                    // WMDE: the keyboard follows the press alone. An applet opens its popup on the
+                    // press, and the release over the panel would take the keyboard from it.
+                    if s_surface.is_some() {
                         ptr.button(
                             self,
                             &ButtonEvent {
@@ -336,9 +336,7 @@ impl GlobalState {
                         continue;
                     }
 
-                    let s = self.space.handle_button(&seat_name, false);
-                    kbd.set_focus(self, s, SERIAL_COUNTER.next_serial());
-
+                    self.space.handle_button(&seat_name, false);
                     ptr.button(
                         self,
                         &ButtonEvent {
