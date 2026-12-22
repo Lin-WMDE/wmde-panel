@@ -160,6 +160,7 @@ impl Default for CosmicPanelContainerConfig {
                         "fun.wmde.AppletInputSources".to_string(),
                         "fun.wmde.AppletAudio".to_string(),
                         "fun.wmde.AppletNetwork".to_string(),
+                        "fun.wmde.AppletModem".to_string(),
                         "fun.wmde.AppletBluetooth".to_string(),
                         "fun.wmde.AppletBattery".to_string(),
                         "fun.wmde.AppletTime".to_string(),
