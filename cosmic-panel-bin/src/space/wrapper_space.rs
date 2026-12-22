@@ -5,7 +5,7 @@ use std::os::unix::prelude::AsRawFd;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use std::{fs, mem, panic};
+use std::{fs, panic};
 
 use crate::iced::elements::PopupMappedInternal;
 use crate::iced::elements::target::SpaceTarget;
@@ -180,15 +180,11 @@ impl WrapperSpace for PanelSpace {
     ) -> anyhow::Result<()> {
         self.apply_positioner_state(&positioner, positioner_state, &s_surface);
         let c_wl_surface = compositor_state.create_surface(qh);
-        let mut clear_exclude = Vec::new();
-        let mut parent_parents = Vec::new();
         let parent = self
             .popups
             .iter()
             .find_map(|p| {
                 if s_surface.get_parent_surface().is_some_and(|s| &s == p.s_surface.wl_surface()) {
-                    clear_exclude.push(p.popup.c_popup.clone());
-                    parent_parents.push(p.popup.parent.clone());
                     Some(p.popup.c_popup.clone())
                 } else {
                     None
@@ -211,28 +207,14 @@ impl WrapperSpace for PanelSpace {
                         false
                     }
                 }) {
-                    clear_exclude.push(p.c_popup.clone());
-                    parent_parents.push(p.parent.clone());
                     Some(p.c_popup.clone())
                 } else {
                     None
                 }
             });
 
-        // TODO maybe extract this to a function if it's needed elsewhere
-        while !parent_parents.is_empty() {
-            for p in
-                self.popups.iter().map(|p| &p.popup).chain(self.overflow_popup.iter().map(|p| &p.0))
-            {
-                for w in mem::take(&mut parent_parents) {
-                    if &w == p.c_popup.wl_surface() {
-                        parent_parents.push(p.parent.clone());
-                    }
-                }
-            }
-        }
-
-        self.close_popups(|p| clear_exclude.contains(&p.c_popup) || !p.grab);
+        // WMDE: the other popups stay until this one asks for a grab, see `grab_popup`: the
+        // tooltip of an applet never does, and must not close the popup of its neighbour.
         let c_popup = popup::Popup::from_surface(
             parent.as_ref().map(|p| p.xdg_surface()),
             &positioner,
@@ -315,7 +297,7 @@ impl WrapperSpace for PanelSpace {
                 parent: parent
                     .map(|p| p.wl_surface().clone())
                     .unwrap_or(self.layer.as_ref().unwrap().wl_surface().clone()),
-                grab: true,
+                grab: false,
                 pending_initial_commit: true,
                 blur_surface: None,
                 corner_radius: None,
@@ -332,7 +314,28 @@ impl WrapperSpace for PanelSpace {
         seat: wl_seat::WlSeat,
         serial: u32,
     ) -> anyhow::Result<()> {
-        if let Some(p) = self.popups.iter().find(|wp| wp.s_surface == popup) {
+        let Some(surface) = self
+            .popups
+            .iter()
+            .find(|wp| wp.s_surface == popup)
+            .map(|wp| wp.popup.c_popup.wl_surface().clone())
+        else {
+            return Ok(());
+        };
+
+        // WMDE: a popup with a grab takes the place of the others, except the ones it is in.
+        let chain = popup_chain(surface, |surface| {
+            self.popups
+                .iter()
+                .map(|p| &p.popup)
+                .chain(self.overflow_popup.iter().map(|p| &p.0))
+                .find(|p| p.c_popup.wl_surface() == surface)
+                .map(|p| p.parent.clone())
+        });
+        self.close_popups(|p| chain.contains(p.c_popup.wl_surface()));
+
+        if let Some(p) = self.popups.iter_mut().find(|wp| wp.s_surface == popup) {
+            p.popup.grab = true;
             p.popup.forward_grab(&seat, serial);
         }
         Ok(())
@@ -1209,7 +1212,8 @@ impl WrapperSpace for PanelSpace {
                         .filter(|s| s.hover_track == cur_hover_track)
                     {
                         // exit early if popup is open on the hover id
-                        if space.popups.first().zip(cur_client_hover_id.as_ref()).is_some_and(|(p, c_id)| matches!(c_id, HoverId::Client(c_id) if Some(c_id) == p.s_surface.wl_surface().client().map(|c| c.id()).as_ref())) {
+                        // WMDE: its tooltip is a popup too, one without a grab
+                        if space.popups.iter().find(|p| p.popup.grab).zip(cur_client_hover_id.as_ref()).is_some_and(|(p, c_id)| matches!(c_id, HoverId::Client(c_id) if Some(c_id) == p.s_surface.wl_surface().client().map(|c| c.id()).as_ref())) {
                             return calloop::timer::TimeoutAction::Drop;
                         }
 
@@ -1869,5 +1873,45 @@ impl WrapperSpace for PanelSpace {
         _new_transform: cctk::sctk::reexports::client::protocol::wl_output::Transform,
     ) {
         // TODO handle the preferred transform
+    }
+}
+
+/// WMDE: `leaf` and every surface above it, up to the first one that is no popup, which is the
+/// panel itself. `parent_of` gives the parent of a popup and nothing for other surfaces.
+fn popup_chain<T: Clone + PartialEq>(leaf: T, parent_of: impl Fn(&T) -> Option<T>) -> Vec<T> {
+    let mut chain = vec![leaf];
+    while let Some(parent) = chain.last().and_then(&parent_of) {
+        if chain.contains(&parent) {
+            break;
+        }
+        chain.push(parent);
+    }
+    chain
+}
+
+#[cfg(test)]
+mod tests {
+    use super::popup_chain;
+
+    /// The panel is 0; popup 1 holds 2, 2 holds 3; popup 4 is of another applet.
+    fn parent_of(surface: &u32) -> Option<u32> {
+        match surface {
+            1 | 4 => Some(0),
+            2 => Some(1),
+            3 => Some(2),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_popup_keeps_all_the_popups_it_is_in() {
+        assert_eq!(popup_chain(3, parent_of), [3, 2, 1, 0]);
+    }
+
+    #[test]
+    fn a_popup_of_the_panel_keeps_no_other() {
+        let chain = popup_chain(4, parent_of);
+        assert_eq!(chain, [4, 0]);
+        assert!(![1, 2, 3].iter().any(|other| chain.contains(other)));
     }
 }

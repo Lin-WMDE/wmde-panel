@@ -335,12 +335,6 @@ impl WrapperSpace for SpaceContainer {
             anyhow::bail!("failed to find a matching panel space for this popup.")
         };
 
-        for (i, space) in self.space_list.iter_mut().enumerate() {
-            if i != idx {
-                space.close_popups(|p| !p.grab);
-            }
-        }
-
         self.space_list[idx].add_popup(
             compositor_state,
             fractional_scale_manager,
@@ -362,8 +356,17 @@ impl WrapperSpace for SpaceContainer {
     ) -> anyhow::Result<()> {
         let p_client = s_surface.wl_surface().client().map(|c| c.id());
 
-        if let Some(space) = space_for_client_mut(&mut self.space_list, p_client.as_ref()) {
-            space.grab_popup(s_surface, seat, serial)
+        // WMDE: the popups of the other panels close here and not in `add_popup`, so that a
+        // tooltip, which takes no grab, leaves them alone.
+        if let Some(idx) =
+            self.space_list.iter().position(|space| space_has_client(space, p_client.as_ref()))
+        {
+            for (i, space) in self.space_list.iter_mut().enumerate() {
+                if i != idx {
+                    space.close_popups(|_| false);
+                }
+            }
+            self.space_list[idx].grab_popup(s_surface, seat, serial)
         } else {
             anyhow::bail!("Failed to find popup with matching client id")
         }

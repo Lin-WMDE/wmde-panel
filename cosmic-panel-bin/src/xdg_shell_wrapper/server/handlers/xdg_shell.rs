@@ -47,19 +47,6 @@ impl XdgShellHandler for GlobalState {
         {
             self.server_state.popup_manager.track_popup(PopupKind::Xdg(surface.clone())).unwrap();
             self.server_state.popup_manager.commit(surface.wl_surface());
-            for kbd in self
-                .server_state
-                .seats
-                .iter()
-                .filter_map(|s| s.server.seat.get_keyboard())
-                .collect_vec()
-            {
-                kbd.set_focus(
-                    self,
-                    Some(SpaceTarget::Surface(surface.wl_surface().clone())),
-                    SERIAL_COUNTER.next_serial(),
-                );
-            }
         }
     }
 
@@ -82,10 +69,25 @@ impl XdgShellHandler for GlobalState {
             return;
         };
         let _ = self.space.grab_popup(
-            surface,
+            surface.clone(),
             seat_pair.client._seat.clone(),
             seat_pair.client.get_serial_of_last_seat_event(),
         );
+        // WMDE: the keyboard goes to a popup with the grab, so a tooltip does not take it from
+        // the popup that is open.
+        for kbd in self
+            .server_state
+            .seats
+            .iter()
+            .filter_map(|s| s.server.seat.get_keyboard())
+            .collect_vec()
+        {
+            kbd.set_focus(
+                self,
+                Some(SpaceTarget::Surface(surface.wl_surface().clone())),
+                SERIAL_COUNTER.next_serial(),
+            );
+        }
         if let Some(cosmic_workspaces) = &self.space.shared.cosmic_workspaces {
             cosmic_workspaces.hide();
         }
