@@ -324,14 +324,7 @@ impl WrapperSpace for PanelSpace {
         };
 
         // WMDE: a popup with a grab takes the place of the others, except the ones it is in.
-        let chain = popup_chain(surface, |surface| {
-            self.popups
-                .iter()
-                .map(|p| &p.popup)
-                .chain(self.overflow_popup.iter().map(|p| &p.0))
-                .find(|p| p.c_popup.wl_surface() == surface)
-                .map(|p| p.parent.clone())
-        });
+        let chain = popup_chain(surface, |surface| self.popup_parent(surface));
         self.close_popups(|p| chain.contains(p.c_popup.wl_surface()));
 
         if let Some(p) = self.popups.iter_mut().find(|wp| wp.s_surface == popup) {
@@ -878,6 +871,13 @@ impl WrapperSpace for PanelSpace {
         self.is_dirty = true;
         self.needs_layout = true;
         self.space.refresh();
+
+        // WMDE: the delay of a tooltip can run out after a quick click has opened the popup of
+        // the same applet. The tooltip would lie on top of it, so it is not shown.
+        if let Some(surface) = self.late_tooltip(s) {
+            self.close_popups(|p| p.c_popup.wl_surface() != &surface);
+            return;
+        }
 
         if let Some(p) = self.popups.iter_mut().find(|p| p.s_surface.wl_surface() == s) {
             // the client is done setting up its popup, and any `grab` it
@@ -1873,6 +1873,38 @@ impl WrapperSpace for PanelSpace {
         _new_transform: cctk::sctk::reexports::client::protocol::wl_output::Transform,
     ) {
         // TODO handle the preferred transform
+    }
+}
+
+impl PanelSpace {
+    /// The surface the popup `surface` hangs on, nothing for a surface that is no popup.
+    fn popup_parent(&self, surface: &c_wl_surface::WlSurface) -> Option<c_wl_surface::WlSurface> {
+        self.popups
+            .iter()
+            .map(|p| &p.popup)
+            .chain(self.overflow_popup.iter().map(|p| &p.0))
+            .find(|p| p.c_popup.wl_surface() == surface)
+            .map(|p| p.parent.clone())
+    }
+
+    /// WMDE: the panel's surface of `s` when `s` is a popup about to be mapped without a grab,
+    /// a tooltip, while its applet has a popup open that the tooltip is not inside of.
+    fn late_tooltip(&self, s: &s_WlSurface) -> Option<c_wl_surface::WlSurface> {
+        let tooltip = self.popups.iter().find(|p| {
+            p.s_surface.wl_surface() == s && p.popup.pending_initial_commit && !p.popup.grab
+        })?;
+        let surface = tooltip.popup.c_popup.wl_surface();
+        let client = s.client()?.id();
+        let chain = popup_chain(surface.clone(), |surface| self.popup_parent(surface));
+
+        self.popups
+            .iter()
+            .any(|p| {
+                p.popup.grab
+                    && !chain.contains(p.popup.c_popup.wl_surface())
+                    && p.s_surface.wl_surface().client().is_some_and(|c| c.id() == client)
+            })
+            .then(|| surface.clone())
     }
 }
 
