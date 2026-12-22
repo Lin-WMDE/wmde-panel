@@ -8,7 +8,7 @@ use sctk::delegate_keyboard;
 use sctk::seat::keyboard::{KeyCode, KeyboardHandler, Keysym, RawModifiers, RepeatInfo};
 use sctk::shell::WaylandSurface;
 use smithay::backend::input::{InputTime, KeyState};
-use smithay::input::keyboard::{FilterResult, ModifiersState, SerializedMods};
+use smithay::input::keyboard::{FilterResult, KeyboardSource, ModifiersState, SerializedMods};
 use smithay::utils::SERIAL_COUNTER;
 
 impl KeyboardHandler for GlobalState {
@@ -105,6 +105,9 @@ impl KeyboardHandler for GlobalState {
             self.space.keyboard_leave(&name, Some(surface.clone()));
         }
         kbd.set_focus(self, None, SERIAL_COUNTER.next_serial());
+        // The release of a key held now goes elsewhere. Were it still held here, smithay would
+        // take its next press for a second one and swallow it.
+        kbd.release_source(self, KeyboardSource::MAIN);
     }
 
     fn press_key(
